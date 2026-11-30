@@ -15,6 +15,10 @@ All notable changes to this project are documented here. The format follows
   turned off are respected, and plural forms a locale does not use are skipped.
 - Library: `collectTasks()`, `formatTasks()`, `tasksToCsv()`, `tasksToXliff()`, `TASK_REASONS`, `TASK_RULES`,
   `EXPORT_FORMATS` and the `TranslationTask`, `TaskReason` and `ExportFormat` types.
+- `plural-forms` checks vue-i18n pipe plurals (`messageFormat: "vue"`): a translation of a message with pipe
+  branches that has only one branch, or an empty branch, is reported. A different number of branches is allowed
+  for locales with custom plural rules, and the escaped literal pipe `{'|'}` is not a separator. Library:
+  `splitPipePlural()`.
 
 ## [0.1.0] - 2026-11-17
 

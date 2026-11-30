@@ -8,6 +8,7 @@ import {
   loadCatalog,
   patternToRegExp,
   registerCheck,
+  splitPipePlural,
 } from '../src/index.js';
 import { fixture, project } from './helpers.js';
 
@@ -176,6 +177,56 @@ describe('checks on the other fixtures', () => {
     assert.deepEqual(rules['undefined-key'], ['- cart.discount']);
     assert.deepEqual(rules['placeholder-mismatch'], ['bn app.greeting']);
     assert.deepEqual(rules['unused-key'], ['en unused']);
+  });
+
+  it('vue-i18n: pipe plurals that lose their branches', () => {
+    const cwd = project({
+      'locales/en.json': JSON.stringify({
+        apples: 'no apples | one apple | {count} apples',
+        cars: 'car | cars',
+        pipe: "a {'|'} b",
+        plain: 'Hello',
+        dropped: 'one file | {n} files',
+        gap: 'no items | one item | {count} items',
+        fewer: 'no items | one item | {count} items',
+        more: 'car | cars',
+        literal: "x {'|'} y | x {'|'} ys",
+      }),
+      'locales/ru.json': JSON.stringify({
+        apples: 'нет яблок | одно яблоко | {count} яблок',
+        cars: 'машина | машины | машин',
+        pipe: "a {'|'} b",
+        plain: 'Привет',
+        dropped: '{n} файлов',
+        gap: 'нет | | {count} штук',
+        fewer: 'штука | {count} штук',
+        more: 'машина | машины | машин | машины',
+        literal: "x {'|'} y",
+      }),
+    });
+    const r = analyze({ cwd, messageFormat: 'vue', noSource: true });
+    const plural = r.issues.filter((i) => i.rule === 'plural-forms');
+    assert.deepEqual(
+      plural.map((i) => `${i.locale} ${i.key}`),
+      ['ru dropped', 'ru gap', 'ru literal'],
+    );
+    assert.equal(plural[0]!.severity, 'warning');
+    assert.match(
+      plural[0]!.message,
+      /dropped in ru has one branch, but the base is a pipe plural with 2 branches/,
+    );
+    assert.match(plural[1]!.message, /gap in ru has an empty plural branch \(2 of 3\)/);
+    // Other message formats do not treat "|" as a plural separator.
+    const icu = analyze({ cwd, messageFormat: 'icu', noSource: true });
+    assert.equal(icu.issues.filter((i) => i.rule === 'plural-forms').length, 0);
+  });
+
+  it('splitPipePlural ignores pipes inside braces', () => {
+    assert.deepEqual(splitPipePlural('a | b | c'), ['a ', ' b ', ' c']);
+    assert.deepEqual(splitPipePlural("x {'|'} y | z"), ["x {'|'} y ", ' z']);
+    assert.deepEqual(splitPipePlural('{ "}|" } | b'), ['{ "}|" } ', ' b']);
+    assert.deepEqual(splitPipePlural('plain'), ['plain']);
+    assert.deepEqual(splitPipePlural('a } | b'), ['a } ', ' b']);
   });
 
   it('next-intl: ICU syntax and Bangla plural rules', () => {
