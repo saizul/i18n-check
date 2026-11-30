@@ -198,7 +198,7 @@ the most keys.
 | `undefined-key`        | error   | A key used in code that the base locale does not define                    |
 | `placeholder-mismatch` | error   | A translation that drops or adds a placeholder                             |
 | `icu-syntax`           | error   | An ICU message that does not parse, or a plural without `other`           |
-| `plural-forms`         | warning | A plural lacking a category the locale needs (CLDR via `Intl.PluralRules`) |
+| `plural-forms`         | warning | A plural lacking a category the locale needs (CLDR via `Intl.PluralRules`), or a vue-i18n pipe plural reduced to one branch or with an empty branch |
 | `empty-value`          | warning | An empty translation (or a fuzzy `.po` entry)                              |
 | `extra-key`            | warning | A key that only exists in a non-base locale                                |
 | `unused-key`           | warning | A base key that no scanned source file uses                                |
@@ -217,6 +217,12 @@ Placeholder syntax follows the library (`messageFormat`):
 | `icu`     | next-intl, react-intl          | ICU arguments (`{n, plural, ...}` by name), rich text tags `<b>` |
 | `printf`  | gettext, sprintf               | `%s`, `%d`, `%1$s`, `%(name)s` (counted)               |
 | `auto`    | mixed or generic projects      | `{{x}}`, `{x}` and printf tokens                       |
+
+With `messageFormat: "vue"`, a base message with pipe branches
+(`"no apples | one apple | {count} apples"`) is a plural. `plural-forms` warns
+when a translation has a single branch (the plural was lost) or an empty
+branch (`"нет | | {count} штук"`). The escaped literal pipe `{'|'}` does not
+split branches.
 
 Singular plural forms may drop the count (`"items_one": "one item"`), so a
 missing `{{count}}` in `_zero`, `_one` and `_two` forms is not reported.
@@ -417,7 +423,7 @@ console.log(formatMarkdown(result));
 | `builtinExtractors`, `registerExtractor()`, `getExtractor()`, `detectExtractors()` | Extractors      |
 | `builtinChecks`, `registerCheck()`, `runChecks()`, `buildContext()` | Checks                                |
 | `parseJsonTree`, `parseYamlTree`, `parsePo`, `stringifyJsonTree`, `stringifyYamlTree` | File formats       |
-| `parseIcu`, `extractPlaceholders`, `comparePlaceholders`, `pluralCategories` | Message helpers             |
+| `parseIcu`, `extractPlaceholders`, `comparePlaceholders`, `pluralCategories`, `splitPipePlural` | Message helpers |
 | `formatPretty`, `formatJson`, `formatMarkdown`, `formatGithub` | Reporters                                  |
 | `maskJs`, `findCalls`, `readStringArg`, `LineIndex` | Tokenizer helpers for writing extractors            |
 
@@ -561,9 +567,11 @@ are usually self-contained.
   reported as parse errors. `fix` rewrites YAML without comments.
 - `.po` support is read-only and keys are `msgid`s; only singular
   `msgstr[0]` is compared for placeholders.
-- i18next context variants (`key_male`) are not linked to their base key, and
-  vue-i18n pipe plurals (`a | b | c`) are not checked for the number of
-  branches.
+- i18next context variants (`key_male`) are not linked to their base key.
+- vue-i18n pipe plurals (`a | b | c`) are checked for a translation that has
+  only one branch or an empty branch. A different number of branches is
+  accepted, because locales with custom `pluralRules` (Russian, Arabic) need
+  more choices than English.
 
 ## License
 

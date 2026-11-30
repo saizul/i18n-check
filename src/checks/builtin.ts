@@ -288,9 +288,65 @@ export const pluralForms: Check = {
         }
       }
     }
+    // vue-i18n pipe plurals: "no apples | one apple | {count} apples"
+    if (ctx.messageFormat === 'vue') {
+      for (const { base, entry } of pairs(ctx)) {
+        if (typeof base.value !== 'string' || typeof entry.value !== 'string' || entry.text === '') continue;
+        const want = splitPipePlural(base.text);
+        if (want.length < 2) continue;
+        const got = splitPipePlural(entry.text);
+        const at = {
+          rule: 'plural-forms',
+          severity: 'warning' as const,
+          key: entry.key,
+          locale: entry.locale,
+          file: entry.file,
+          line: entry.line,
+        };
+        if (got.length === 1) {
+          issues.push({
+            ...at,
+            message: `${entry.key} in ${entry.locale} has one branch, but the base is a pipe plural with ${want.length} branches`,
+          });
+          continue;
+        }
+        const empty = got.map((b, i) => (b.trim() === '' ? i + 1 : 0)).filter((i) => i > 0);
+        if (empty.length > 0) {
+          issues.push({
+            ...at,
+            message: `${entry.key} in ${entry.locale} has an empty plural branch (${empty.join(', ')} of ${got.length})`,
+          });
+        }
+      }
+    }
     return issues;
   },
 };
+
+/**
+ * Split a vue-i18n message into its pipe plural branches. A `|` inside braces
+ * (`{'|'}`, the escaped literal pipe) does not separate branches.
+ */
+export function splitPipePlural(text: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let quote: string | undefined;
+  let start = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]!;
+    if (depth > 0 && quote) {
+      if (c === quote) quote = undefined;
+    } else if (depth > 0 && (c === "'" || c === '"')) quote = c;
+    else if (c === '{') depth++;
+    else if (c === '}' && depth > 0) depth--;
+    else if (c === '|' && depth === 0) {
+      out.push(text.slice(start, i));
+      start = i + 1;
+    }
+  }
+  out.push(text.slice(start));
+  return out;
+}
 
 const PLURAL_KEYS = ['zero', 'one', 'two', 'few', 'many', 'other'];
 

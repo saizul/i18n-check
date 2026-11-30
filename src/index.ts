@@ -7,7 +7,7 @@ export {
   resolveExtractors,
   resolveMessageFormat,
 } from './analyze.js';
-export { builtinChecks } from './checks/builtin.js';
+export { builtinChecks, splitPipePlural } from './checks/builtin.js';
 export {
   allChecks,
   buildContext,
